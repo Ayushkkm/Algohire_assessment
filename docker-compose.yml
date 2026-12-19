@@ -1,0 +1,225 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: pariksha
+      POSTGRES_PASSWORD: pariksha_password
+      POSTGRES_DB: parikshahub
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pariksha -d parikshahub"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+
+  seed:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    command: ["npx", "tsx", "packages/db/src/seed.ts"]
+    environment:
+      DATABASE_URL: postgres://pariksha:pariksha_password@postgres:5432/parikshahub
+      SIMULATORS_URL: http://simulators:4010
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  simulators:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    command: ["node", "services/simulators/dist/index.js"]
+    ports:
+      - "4010:4010"
+    environment:
+      DATABASE_URL: postgres://pariksha:pariksha_password@postgres:5432/parikshahub
+      REDIS_URL: redis://redis:6379
+
+  identity-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    command: ["node", "services/identity-service/dist/index.js"]
+    ports:
+      - "4001:4001"
+    environment:
+      DATABASE_URL: postgres://pariksha:pariksha_password@postgres:5432/parikshahub
+      REDIS_URL: redis://redis:6379
+      SIMULATORS_URL: http://simulators:4010
+      IDENTITY_URL: http://identity-service:4001
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
+  allocation-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    command: ["node", "services/allocation-service/dist/index.js"]
+    ports:
+      - "4002:4002"
+    environment:
+      DATABASE_URL: postgres://pariksha:pariksha_password@postgres:5432/parikshahub
+      REDIS_URL: redis://redis:6379
+      S3_ENDPOINT: http://minio:9000
+      IDENTITY_URL: http://identity-service:4001
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
+  scoring-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    command: ["node", "services/scoring-service/dist/index.js"]
+    ports:
+      - "4003:4003"
+    environment:
+      DATABASE_URL: postgres://pariksha:pariksha_password@postgres:5432/parikshahub
+      REDIS_URL: redis://redis:6379
+      S3_ENDPOINT: http://minio:9000
+      IDENTITY_URL: http://identity-service:4001
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
+  results-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    command: ["node", "services/results-service/dist/index.js"]
+    ports:
+      - "4004:4004"
+    environment:
+      DATABASE_URL: postgres://pariksha:pariksha_password@postgres:5432/parikshahub
+      REDIS_URL: redis://redis:6379
+      SCORING_URL: http://scoring-service:4003
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
+  notification-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    command: ["node", "services/notification-service/dist/index.js"]
+    ports:
+      - "4005:4005"
+    environment:
+      DATABASE_URL: postgres://pariksha:pariksha_password@postgres:5432/parikshahub
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
+  gateway:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    command: ["node", "services/gateway/dist/index.js"]
+    ports:
+      - "4000:4000"
+    environment:
+      REDIS_URL: redis://redis:6379
+      IDENTITY_URL: http://identity-service:4001
+      ALLOCATION_URL: http://allocation-service:4002
+      SCORING_URL: http://scoring-service:4003
+      RESULTS_URL: http://results-service:4004
+      NOTIFICATION_URL: http://notification-service:4005
+      SIMULATORS_URL: http://simulators:4010
+    depends_on:
+      - identity-service
+      - allocation-service
+      - scoring-service
+      - results-service
+      - notification-service
+
+  admit-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    command: ["node", "workers/admit-worker/dist/index.js"]
+    environment:
+      DATABASE_URL: postgres://pariksha:pariksha_password@postgres:5432/parikshahub
+      REDIS_URL: redis://redis:6379
+      S3_ENDPOINT: http://minio:9000
+    deploy:
+      replicas: 2
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
+  scoring-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    command: ["node", "workers/scoring-worker/dist/index.js"]
+    environment:
+      DATABASE_URL: postgres://pariksha:pariksha_password@postgres:5432/parikshahub
+      REDIS_URL: redis://redis:6379
+      S3_ENDPOINT: http://minio:9000
+    deploy:
+      replicas: 2
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
+  notification-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    command: ["node", "workers/notification-worker/dist/index.js"]
+    environment:
+      DATABASE_URL: postgres://pariksha:pariksha_password@postgres:5432/parikshahub
+      REDIS_URL: redis://redis:6379
+      SIMULATORS_URL: http://simulators:4010
+      NOTIFICATION_URL: http://notification-service:4005
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+    ports:
+      - "5173:5173"
+    depends_on:
+      - gateway

@@ -1,0 +1,194 @@
+openapi: 3.0.3
+info:
+  title: ParikshaHub API
+  version: 1.0.0
+  description: Saptagiri State Recruitment Board Exam Platform (Gateway on :4000)
+servers:
+  - url: http://localhost:4000/api
+security:
+  - BearerAuth: []
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+paths:
+  /auth/login:
+    post:
+      summary: Authenticate user and issue JWT
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string }
+                password: { type: string }
+      responses:
+        '200': { description: JWT token and user profile }
+  /auth/register:
+    post:
+      summary: Register candidate and submit exam application
+      security: []
+      responses:
+        '201': { description: Registered }
+  /candidates/{id}:
+    get:
+      summary: Get candidate profile and payments (owner or admin/helpdesk only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Candidate details }
+        '403': { description: Forbidden }
+  /candidates/{id}/photo:
+    put:
+      summary: Update candidate photo and trigger priority admit card regeneration
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Priority regeneration queued }
+  /payments/initiate:
+    post:
+      summary: Initiate exam or objection fee payment
+      responses:
+        '201': { description: Payment initiated }
+  /payments/callback:
+    post:
+      summary: Idempotent payment gateway callback
+      security: []
+      responses:
+        '200': { description: Callback processed idempotently }
+  /payments/{id}/reconcile:
+    post:
+      summary: Reconcile payment status against gateway status query
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Reconciled payment }
+  /allocations/run:
+    post:
+      summary: Run deterministic centre & shift allocation
+      responses:
+        '200': { description: Allocation summary }
+  /centres/{id}/cancel:
+    post:
+      summary: Cancel centre, reallocate only affected candidates, invalidate old QRs
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Affected candidates moved }
+  /admit-cards/{candidateId}:
+    get:
+      summary: Check admit card generation status and metadata
+      parameters:
+        - name: candidateId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Admit card status }
+  /admit-cards/{candidateId}/download:
+    get:
+      summary: Download admit card PDF from S3/MinIO
+      parameters:
+        - name: candidateId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: PDF stream }
+  /qr/verify:
+    get:
+      summary: Publicly verify admit card QR token
+      security: []
+      parameters:
+        - name: token
+          in: query
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Validity status }
+  /scans/batches:
+    post:
+      summary: Start or resume a scanning hub upload batch
+      responses:
+        '200': { description: Resumed batch with alreadyUploadedHashes }
+        '201': { description: New batch created }
+  /scans/upload:
+    post:
+      summary: Upload scanned OMR sheet (deduplicated by sheetHash)
+      responses:
+        '201': { description: Sheet accepted }
+  /attendance:
+    post:
+      summary: Submit offline/late attendance records
+      responses:
+        '200': { description: Attendance recorded; absent sheets flagged }
+  /answer-keys/revise:
+    post:
+      summary: Publish revised/final answer key, refund upheld objections, trigger re-score
+      responses:
+        '200': { description: Key revised }
+  /normalisation/compute:
+    post:
+      summary: Compute shift-wise normalised scores
+      responses:
+        '200': { description: Normalisation version created }
+  /results/schedule:
+    post:
+      summary: Schedule result publication minute
+      responses:
+        '200': { description: Publication time set }
+  /results/publish:
+    post:
+      summary: Publish results or corrected revision (notifies candidates & departments)
+      responses:
+        '200': { description: Revision published }
+        '409': { description: Blocked by pending human review sheets }
+  /results/{candidateId}:
+    get:
+      summary: Read-model result lookup (respects publishAt, survives scoring-service down)
+      parameters:
+        - name: candidateId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Published result }
+        '403': { description: Not live yet or forbidden }
+  /results/rebuild:
+    post:
+      summary: Delete and rebuild merit list identically from system history
+      responses:
+        '200': { description: Rebuild verification }
+  /departments/notifications:
+    get:
+      summary: List department webhook delivery statuses
+      responses:
+        '200': { description: Delivery records }
+  /traces/{correlationId}:
+    get:
+      summary: Trace a request/job/event across all services by correlationId
+      parameters:
+        - name: correlationId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Ordered trace events }
