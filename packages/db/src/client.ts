@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { PGlite } from '@electric-sql/pglite';
@@ -84,6 +85,9 @@ export async function startLocalPgServer(
   port = config.ports.pglite,
   dataDir = path.resolve(process.cwd(), '.local-data/pgdata')
 ): Promise<{ server: http.Server; pg: PGlite }> {
+  if (dataDir !== 'memory') {
+    fs.mkdirSync(dataDir, { recursive: true });
+  }
   const pg = new PGlite(dataDir === 'memory' ? undefined : dataDir);
   await pg.waitReady;
   await pg.exec(INITIAL_MIGRATION_SQL);
