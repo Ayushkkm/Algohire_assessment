@@ -12,6 +12,7 @@
   "scripts": {
     "build": "npm run build --workspace=@parikshahub/shared && npm run build --workspace=@parikshahub/db && npm run build --workspaces --if-present",
     "dev:local": "tsx scripts/run-local.ts",
+    "start:prod": "node --max-old-space-size=320 scripts/run-prod.mjs",
     "seed": "tsx packages/db/src/seed.ts",
     "test": "vitest run",
     "scenario": "tsx tests/scenario-runner.ts",
