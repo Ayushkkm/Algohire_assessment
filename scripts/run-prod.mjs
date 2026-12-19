@@ -16,7 +16,9 @@ const logger = createLogger('run-prod');
 
 async function main() {
   logger.info('Starting ParikshaHub (compiled production mode)...');
-  await startLocalPgServer(config.ports.pglite, 'memory');
+  if (!config.databaseUrl.startsWith('postgres://') && !config.databaseUrl.startsWith('postgresql://')) {
+    await startLocalPgServer(config.ports.pglite, 'memory');
+  }
   await startLocalBrokerServer(config.ports.broker);
   await startLocalS3Server(config.ports.s3);
 
