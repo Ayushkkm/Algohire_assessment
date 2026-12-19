@@ -12,7 +12,7 @@ export const config = {
   jwtSecret: process.env.JWT_SECRET || 'parikshahub-dev-jwt-secret-change-in-prod',
   hmacSecret: process.env.HMAC_SECRET || 'parikshahub-dev-hmac-secret-change-in-prod',
   ports: {
-    gateway: Number(process.env.GATEWAY_PORT || 4000),
+    gateway: Number(process.env.PORT || process.env.GATEWAY_PORT || 4000),
     identity: Number(process.env.IDENTITY_PORT || 4001),
     allocation: Number(process.env.ALLOCATION_PORT || 4002),
     scoring: Number(process.env.SCORING_PORT || 4003),

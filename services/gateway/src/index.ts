@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import express from 'express';
 import cors from 'cors';
 import { config, correlationMiddleware, getCorrelationId, createLogger, createBrokerClient, SystemClock } from '@parikshahub/shared';
@@ -94,6 +96,15 @@ export function createGatewayApp(broker = createBrokerClient()) {
   app.use('/api/traces', proxy(config.urls.notification, '/api'));
 
   app.use('/api/sim', proxy(config.urls.simulators, '/api'));
+
+  // Serve built React frontend in single-URL / Render deployments
+  const frontendDist = path.resolve(process.cwd(), 'frontend/dist');
+  if (fs.existsSync(frontendDist)) {
+    app.use(express.static(frontendDist));
+    app.get('*', (_req, res) => {
+      res.sendFile(path.join(frontendDist, 'index.html'));
+    });
+  }
 
   return app;
 }
