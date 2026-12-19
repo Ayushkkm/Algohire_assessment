@@ -10,7 +10,7 @@
     "frontend"
   ],
   "scripts": {
-    "build": "npm run build --workspaces --if-present",
+    "build": "npm run build --workspace=@parikshahub/shared && npm run build --workspace=@parikshahub/db && npm run build --workspaces --if-present",
     "dev:local": "tsx scripts/run-local.ts",
     "seed": "tsx packages/db/src/seed.ts",
     "test": "vitest run",
