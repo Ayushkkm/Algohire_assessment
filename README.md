@@ -73,7 +73,8 @@ Open `http://localhost:5173`.
 
 ## Links & Documentation Index
 
-- **Walkthrough Video:** *(To be added before form submission)*
+- **Live Deployment:** https://algohire-assessment.onrender.com
+- **Walkthrough Video:** https://drive.google.com/file/d/1IfXA5cXt_KWT563SimzyCY4donLVfSgF/view?usp=sharing
 - **Solution & Architecture:** [`docs/solution.md`](docs/solution.md)
 - **OpenAPI Specification:** [`docs/openapi.yaml`](docs/openapi.yaml)
 - **Events & Queues Catalogue:** [`docs/events.md`](docs/events.md)

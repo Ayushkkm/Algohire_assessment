@@ -208,6 +208,11 @@ export async function runScenario(num: number, seed: number, adminToken: string,
 
     case 4: {
       // Scenario 4: Admit card generation with a worker killed halfway -> finishes with no gaps/duplicates
+      const existingAllocs = await db.select().from(allocations).where(eq(allocations.status, 'ACTIVE'));
+      if (existingAllocs.length === 0) {
+        await api('/allocations/run', 'POST', { enqueueAdmitCards: true }, adminToken, cid);
+      }
+
       const broker = createBrokerClient();
       const child: ChildProcess = spawn('npx', ['tsx', 'workers/admit-worker/src/index.ts'], {
         env: { ...process.env, WORKER_NAME: 'admit-killable' },
